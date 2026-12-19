@@ -19,4 +19,5 @@ export interface StampResult {
 export declare const MINOR_LIMIT: number;
 export declare function computeTaskVersion(extensionVersion: ExtensionVersion): TaskVersionStamp;
 export declare function stampTaskVersions(tasksDir: string, extensionVersion: ExtensionVersion): StampResult[];
-export declare function main(argv: string[]): void;
+export declare function parseCliArgs(argv: string[]): { extensionVersion: ExtensionVersion; tasksDir: string };
+export declare function runCli(argv: string[], log?: (line: string) => void): StampResult[];

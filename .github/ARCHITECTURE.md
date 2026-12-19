@@ -124,7 +124,8 @@ azure-devops-extension/
 │   └── OVERVIEW.md                      High-level overview
 │
 ├── scripts/
-│   └── stamp-task-versions.mjs          CI: stamps task.json versions from the extension version
+│   ├── stamp-task-versions.mjs          CI entry point: stamps task.json versions (always runs)
+│   └── lib/task-version.mjs             Stamping logic (pure functions) + task-version.d.mts types
 │
 ├── package.json                         Dependencies + scripts
 ├── tsconfig.json                        TypeScript config (shared + all tasks)
@@ -250,9 +251,12 @@ Examples of the formula: extension `2.0.7` would ship tasks `1.200.7`, `2.1.0` w
 and `3.0.0` would ship `1.300.0`. The script rejects an extension minor of 100 or more, because
 `2.100.0` would then stamp the same task version as `3.0.0`. It only changes `version.Minor` and
 `version.Patch`, and writes the file back with 4-space indentation and a trailing newline. Stamping
-is all-or-nothing: every `task.json` is read and validated before any file is written. The logic is
-covered by
-`tests/scripts/stamp-task-versions.test.ts`.
+is all-or-nothing: every `task.json` is read and validated before any file is written.
+
+The logic lives in `scripts/lib/task-version.mjs` and is covered by `tests/scripts/task-version.test.ts`,
+which also runs the CLI as a child process. The CLI file only calls the library, with no "is this file
+run directly?" check, so it can never silently skip stamping. It exits non-zero on invalid input, which
+fails the workflow step before anything is published.
 
 Task `Major` is deliberately preserved: it is the `@N` consumers reference in YAML (`TaskName@1`),
 so raising it breaks every pipeline pinned to the old major. It is only bumped for breaking YAML

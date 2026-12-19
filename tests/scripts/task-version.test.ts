@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { computeTaskVersion, stampTaskVersions } from '../../scripts/stamp-task-versions.mjs';
+import { spawnSync } from 'child_process';
+import { computeTaskVersion, parseCliArgs, stampTaskVersions } from '../../scripts/lib/task-version.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const TASKS_DIR = path.resolve(ROOT, 'tasks');
+const CLI = path.resolve(ROOT, 'scripts', 'stamp-task-versions.mjs');
 
 type TaskVersion = { Major: number; Minor: number; Patch: number };
 
@@ -24,6 +26,20 @@ function listTaskNames(): string[] {
         .readdirSync(TASKS_DIR, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(TASKS_DIR, entry.name, 'task.json')))
         .map((entry) => entry.name);
+}
+
+/** Copies the real task.json files to <tempDir>/tasks and returns that directory. */
+function copyTasksTo(tempDir: string): string {
+    const tempTasksDir = path.join(tempDir, 'tasks');
+    for (const task of listTaskNames()) {
+        fs.mkdirSync(path.join(tempTasksDir, task), { recursive: true });
+        fs.copyFileSync(path.join(TASKS_DIR, task, 'task.json'), path.join(tempTasksDir, task, 'task.json'));
+    }
+    return tempTasksDir;
+}
+
+function readVersion(tasksDir: string, task: string): unknown {
+    return JSON.parse(fs.readFileSync(path.join(tasksDir, task, 'task.json'), 'utf8')).version;
 }
 
 describe('stamp-task-versions: computeTaskVersion', () => {
@@ -98,11 +114,7 @@ describe('stamp-task-versions: stampTaskVersions', () => {
 
     beforeEach(() => {
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alcops-stamp-'));
-        tempTasksDir = path.join(tempDir, 'tasks');
-        for (const task of listTaskNames()) {
-            fs.mkdirSync(path.join(tempTasksDir, task), { recursive: true });
-            fs.copyFileSync(path.join(TASKS_DIR, task, 'task.json'), path.join(tempTasksDir, task, 'task.json'));
-        }
+        tempTasksDir = copyTasksTo(tempDir);
     });
 
     afterEach(() => {
@@ -201,5 +213,87 @@ describe('stamp-task-versions: stampTaskVersions', () => {
         fs.mkdirSync(emptyDir);
 
         expect(() => stampTaskVersions(emptyDir, { major: 2, minor: 0, patch: 7 })).toThrow(/No task\.json/);
+    });
+});
+
+describe('stamp-task-versions: parseCliArgs', () => {
+    it('parses the version and resolves the tasks directory', () => {
+        expect(parseCliArgs(['--major', '2', '--minor', '0', '--patch', '7', '--tasks-dir', 'x'])).toEqual({
+            extensionVersion: { major: 2, minor: 0, patch: 7 },
+            tasksDir: path.resolve('x'),
+        });
+        expect(parseCliArgs(['--major', '2', '--minor', '0', '--patch', '7']).tasksDir).toBe(path.resolve('tasks'));
+    });
+
+    it.each([
+        ['a missing --major', ['--minor', '0', '--patch', '7']],
+        ['an empty --patch', ['--major', '2', '--minor', '0', '--patch', '']],
+        ['a non-numeric --minor', ['--major', '2', '--minor', 'x', '--patch', '7']],
+        ['a negative --patch', ['--major', '2', '--minor', '0', '--patch', '-1']],
+        ['a decimal --major', ['--major', '2.5', '--minor', '0', '--patch', '7']],
+        ['--minor 100', ['--major', '2', '--minor', '100', '--patch', '7']],
+        ['an unknown option', ['--major', '2', '--minor', '0', '--patch', '7', '--mjor', '3']],
+        ['a positional argument', ['--major', '2', '--minor', '0', '--patch', '7', 'extra']],
+    ])('throws on %s', (_label, argv) => {
+        expect(() => parseCliArgs(argv)).toThrow();
+    });
+});
+
+describe('stamp-task-versions: CLI (node scripts/stamp-task-versions.mjs)', () => {
+    let tempDir: string;
+    let tempTasksDir: string;
+
+    beforeEach(() => {
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alcops-stamp-cli-'));
+        tempTasksDir = copyTasksTo(tempDir);
+    });
+
+    afterEach(() => {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    function runCliProcess(args: string[]) {
+        return spawnSync(process.execPath, [CLI, ...args, '--tasks-dir', tempTasksDir], {
+            cwd: ROOT,
+            encoding: 'utf8',
+        });
+    }
+
+    it('stamps every task.json and exits 0', () => {
+        const result = runCliProcess(['--major', '2', '--minor', '0', '--patch', '7']);
+
+        expect(result.status).toBe(0);
+        for (const task of listTaskNames()) {
+            expect(readVersion(tempTasksDir, task)).toEqual({ Major: 1, Minor: 200, Patch: 7 });
+            expect(result.stdout).toContain(`${task}: 1.200.7`);
+        }
+    });
+
+    it.each([
+        ['minor 100', ['--major', '2', '--minor', '100', '--patch', '7']],
+        ['a non-numeric patch', ['--major', '2', '--minor', '0', '--patch', 'abc']],
+        ['a missing major', ['--minor', '0', '--patch', '7']],
+    ])('exits non-zero and changes nothing on %s', (_label, args) => {
+        const before = listTaskNames().map((task) => readVersion(tempTasksDir, task));
+
+        const result = runCliProcess(args);
+
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('stamp-task-versions:');
+        expect(listTaskNames().map((task) => readVersion(tempTasksDir, task))).toEqual(before);
+    });
+
+    it('exits non-zero when the tasks directory has no task.json files', () => {
+        const emptyDir = path.join(tempDir, 'empty');
+        fs.mkdirSync(emptyDir);
+
+        const result = spawnSync(
+            process.execPath,
+            [CLI, '--major', '2', '--minor', '0', '--patch', '7', '--tasks-dir', emptyDir],
+            { cwd: ROOT, encoding: 'utf8' },
+        );
+
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('No task.json');
     });
 });

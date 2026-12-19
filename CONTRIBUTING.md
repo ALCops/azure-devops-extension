@@ -110,7 +110,7 @@ Commit with +semver: minor                    →  version 0.2.0
 
 Bump versions via:
 - **Patch** (default): every commit auto-increments
-- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise. If the Minor ever needs to reach 100, raise the multiplier in `scripts/stamp-task-versions.mjs` (e.g. to 1000) rather than bumping the task Major: a larger multiplier still stamps higher task versions than every earlier release, so `@1` keeps working
+- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise. If the Minor ever needs to reach 100, raise the multiplier (`MINOR_LIMIT`) in `scripts/lib/task-version.mjs` (e.g. to 1000) rather than bumping the task Major: a larger multiplier still stamps higher task versions than every earlier release, so `@1` keeps working
 - **Major**: add `+semver: major` to commit message
 
 Don't push `v*` tags yourself: the Release workflow creates and pushes `v<version>` after publishing, and fails if that tag already exists.
