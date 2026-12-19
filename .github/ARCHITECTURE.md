@@ -207,11 +207,13 @@ TypeScript Sources          esbuild (5 parallel)        tfx-cli
 Version numbers are managed by [GitVersion](https://gitversion.net/) with `ContinuousDeployment` mode and no pre-release labels. This produces clean `Major.Minor.Patch` versions — the same everywhere (GitHub, ADO Marketplace).
 
 ```
-Tag v0.1.0  →  0.1.0
-Next commit →  0.1.1  (auto-increment Patch)
-Next commit →  0.1.2
-Tag v0.2.0  →  0.2.0
+Tag v0.1.0 (created by the Release workflow)  →  0.1.0
+Next commit                                   →  0.1.1  (auto-increment Patch)
+Next commit                                   →  0.1.2
+Commit with +semver: minor                    →  0.2.0
 ```
+
+Versions are bumped with `+semver: minor` / `+semver: major` in commit messages. `v*` tags are not pushed by hand: the Release workflow creates `v<version>` after publishing.
 
 ### Two Extension IDs
 

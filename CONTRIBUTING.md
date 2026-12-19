@@ -99,20 +99,21 @@ The `.vsix` contains all 5 tasks in a single extension install.
 
 ### Versioning
 
-Version numbers are managed by [GitVersion](https://gitversion.net/) using the **GitHubFlow/v1** workflow with `ContinuousDeployment` mode. No pre-release labels — just clean `Major.Minor.Patch`:
+Version numbers are managed by [GitVersion](https://gitversion.net/) using the **GitHubFlow/v1** workflow with `ContinuousDeployment` mode. No pre-release labels — just clean `Major.Minor.Patch`. GitVersion counts on from the last `v*` tag, which the [Release workflow](#production-release) creates:
 
 ```
-Tag v0.1.0  →  version 0.1.0
-Next commit →  version 0.1.1
-Next commit →  version 0.1.2
-Tag v0.2.0  →  version 0.2.0
+Tag v0.1.0 (created by the Release workflow)  →  version 0.1.0
+Next commit                                   →  version 0.1.1
+Next commit                                   →  version 0.1.2
+Commit with +semver: minor                    →  version 0.2.0
 ```
 
 Bump versions via:
 - **Patch** (default): every commit auto-increments
-- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise
+- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise. If the Minor ever needs to reach 100, raise the multiplier in `scripts/stamp-task-versions.mjs` (e.g. to 1000) rather than bumping the task Major: a larger multiplier still stamps higher task versions than every earlier release, so `@1` keeps working
 - **Major**: add `+semver: major` to commit message
-- **Tag**: `git tag v0.2.0` sets the exact version
+
+Don't push `v*` tags yourself: the Release workflow creates and pushes `v<version>` after publishing, and fails if that tag already exists.
 
 ### Pull Requests
 

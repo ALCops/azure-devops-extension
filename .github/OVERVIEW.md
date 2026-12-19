@@ -102,13 +102,13 @@ npm run package:dev   # Bundle + tfx → dev/test .vsix
 
 ### Versioning & CI/CD
 
-Version numbers are managed by [GitVersion](https://gitversion.net/) (GitHubFlow/v1):
+Version numbers are managed by [GitVersion](https://gitversion.net/) (GitHubFlow/v1). Bump them with `+semver: minor` or `+semver: major` in a commit message; `v*` tags are created by the Release workflow, not pushed by hand:
 
 ```
-Tag v0.1.0  →  version 0.1.0   (production release)
-Next commit →  version 0.1.1   (dev extension, auto-published)
-Next commit →  version 0.1.2
-Tag v0.2.0  →  version 0.2.0   (production release)
+Tag v0.1.0 (created by the Release workflow)  →  version 0.1.0   (production release)
+Next commit                                   →  version 0.1.1   (dev extension, auto-published)
+Next commit                                   →  version 0.1.2
+Commit with +semver: minor                    →  version 0.2.0
 ```
 
 Two extensions are published:
