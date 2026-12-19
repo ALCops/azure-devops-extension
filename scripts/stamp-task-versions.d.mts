@@ -4,8 +4,8 @@ export interface ExtensionVersion {
     patch: number;
 }
 
-export interface TaskVersion {
-    Major: number;
+/** The task Minor and Patch; the task Major is kept from each task.json. */
+export interface TaskVersionStamp {
     Minor: number;
     Patch: number;
 }
@@ -17,6 +17,6 @@ export interface StampResult {
 }
 
 export declare const MINOR_LIMIT: number;
-export declare function computeTaskVersion(extensionVersion: ExtensionVersion): TaskVersion;
+export declare function computeTaskVersion(extensionVersion: ExtensionVersion): TaskVersionStamp;
 export declare function stampTaskVersions(tasksDir: string, extensionVersion: ExtensionVersion): StampResult[];
 export declare function main(argv: string[]): void;

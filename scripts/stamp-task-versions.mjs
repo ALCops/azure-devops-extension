@@ -35,10 +35,11 @@ function assertVersionPart(name, value) {
 }
 
 /**
- * Computes the task version for an extension version.
+ * Computes the task Minor and Patch for an extension version. The task Major is not part of the
+ * result: stampTaskVersions keeps whatever Major each task.json already has (1).
  *
  * @param {{ major: number, minor: number, patch: number }} extensionVersion
- * @returns {{ Major: number, Minor: number, Patch: number }}
+ * @returns {{ Minor: number, Patch: number }}
  */
 export function computeTaskVersion({ major, minor, patch }) {
     assertVersionPart('major', major);
@@ -49,7 +50,7 @@ export function computeTaskVersion({ major, minor, patch }) {
             `Invalid minor: ${minor} (must be below ${MINOR_LIMIT}, or the task version would overlap the next extension major)`,
         );
     }
-    return { Major: 1, Minor: major * MINOR_LIMIT + minor, Patch: patch };
+    return { Minor: major * MINOR_LIMIT + minor, Patch: patch };
 }
 
 /**
