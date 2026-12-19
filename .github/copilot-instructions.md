@@ -23,7 +23,7 @@ npm ci              # Install dependencies (use ci, not install)
 npm test            # Run all tests (vitest)
 npm run build       # TypeScript compilation check (tsc)
 npm run bundle      # esbuild → task bundles in tasks/*/dist/
-npm run lint        # ESLint on shared/ and tasks/*/src/
+npm run lint        # ESLint on shared/, tasks/*/src/ and scripts/
 npm run package     # Bundle + tfx → production .vsix in ./out/
 npm run package:dev # Bundle + tfx → dev .vsix in ./out/
 ```
@@ -71,14 +71,14 @@ Every task follows the same pattern:
 Each task has a `task.json` defining its Azure DevOps contract:
 - Must include `Node24` (primary), `Node20_1`, and `Node20` (fallback) in `execution`, plus a `minimumAgentVersion` of `3.224.1`
 - Task `id` is a stable GUID (never changes)
-- Task `Major` version only bumps for breaking YAML contract changes
-- `Minor` and `Patch` are stamped by CI via inline `jq` in the workflow YAML
+- Task `Major` version only bumps for breaking YAML contract changes (consumers pin `@1`); keep it at `1` in `task.json`
+- `Minor` and `Patch` are stamped by CI with `scripts/stamp-task-versions.mjs`: `Minor = extMajor*100 + extMinor`, `Patch = extPatch` (release) or the run number (dev). Extension `2.0.7` → task `1.200.7`, so task versions keep increasing across extension majors (#57). Leave the committed `task.json` versions at `1.0.0`
 
 ### Two-manifest pattern
 
 | File | Extension ID | Trigger |
 |------|-------------|---------|
-| `vss-extension.json` | `alcops-ado` | `v*` tag → public production |
+| `vss-extension.json` | `alcops-ado` | Release workflow (manual `workflow_dispatch` on `main`) → public production |
 | `vss-extension.dev.json` | `alcops-ado-dev` | Push to `main` → private dev |
 
 ### Inputs and outputs
@@ -135,7 +135,7 @@ vi.mock('@alcops/core', async (importOriginal) => {
 - [GitVersion](https://gitversion.net/) with GitHubFlow/v1, ContinuousDeployment mode
 - Every commit auto-increments Patch
 - Use `+semver: minor` or `+semver: major` in commit messages for bumps
-- Production releases: `git tag v0.2.0 && git push origin v0.2.0`
+- Production releases: run the Release workflow (`release.yml`, `workflow_dispatch`) on `main`; it publishes, then creates and pushes the `v<version>` tag and the GitHub Release. Don't push release tags by hand
 
 ## Path Aliases
 

@@ -125,8 +125,8 @@ The [CI workflow](.github/workflows/ci.yml) runs on every PR touching `azure-dev
 
 Every push to `main` automatically publishes the **dev extension** (`alcops-ado-dev`):
 
-1. GitVersion calculates the next version (e.g., `0.1.3`)
-2. Inline `jq` in the workflow stamps all `task.json` version fields (Minor + Patch; `Major` is pinned)
+1. GitVersion calculates the next version (e.g., `2.0.8`)
+2. [`scripts/stamp-task-versions.mjs`](scripts/stamp-task-versions.mjs) stamps all `task.json` version fields: `Major` stays `1`, `Minor` = extension major × 100 + extension minor, `Patch` = the workflow run number (e.g., `1.200.<run>`)
 3. `tfx extension publish` pushes to the Marketplace as a private extension
 4. The extension is shared with the configured Azure DevOps org
 
@@ -134,18 +134,16 @@ The dev extension has `galleryFlags: ["Preview"]` and is only visible to shared 
 
 ### Production Release
 
-The [Release workflow](.github/workflows/release.yml) triggers on `v*` tags:
+The [Release workflow](.github/workflows/release.yml) is started manually (`workflow_dispatch`) and only runs on `main`:
 
-1. GitVersion extracts the version from the tag
-2. Stamps `task.json` files
-3. Packages and publishes the production extension (`alcops-ado`)
-4. Creates a GitHub Release with the `.vsix` attached
+1. GitVersion calculates the version from the `main` history (e.g., `2.0.7`)
+2. Runs the tests and bundles the tasks
+3. Stamps the `task.json` files with `scripts/stamp-task-versions.mjs` (extension `2.0.7` → tasks `1.200.7`; see the [README](README.md#versioning))
+4. Packages and publishes the production extension (`alcops-ado`)
+5. Creates and pushes the `v<version>` tag
+6. Creates a GitHub Release with the `.vsix` attached
 
-To release:
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+To release: open **Actions → "Release: Azure DevOps Extension" → Run workflow** on GitHub, pick `main` and run it (or `gh workflow run release.yml --ref main`). Don't push the `v*` tag yourself; the workflow creates it after publishing.
 
 ### Required Secrets & Variables
 

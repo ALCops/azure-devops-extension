@@ -113,7 +113,7 @@ Tag v0.2.0  →  version 0.2.0   (production release)
 
 Two extensions are published:
 - **Dev** (`alcops-ado-dev`) — private, auto-published on every push to `main`
-- **Production** (`alcops-ado`) — published on `v*` tags
+- **Production** (`alcops-ado`) — published by the manually started Release workflow on `main`, which then tags `v<version>`
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for testing in Azure DevOps setup.
 

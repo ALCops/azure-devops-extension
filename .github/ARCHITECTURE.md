@@ -106,6 +106,7 @@ azure-devops-extension/
 │   ├── detect-tfm-bc-artifact/
 │   ├── detect-tfm-nuget-devtools/
 │   ├── detect-tfm-marketplace/
+│   ├── scripts/                         Tests for scripts/ (task version stamping)
 │   └── fixtures/                        Generated .NET stub DLLs
 │       ├── compiler-net80/              AssemblyVersion 17.0.0.0
 │       └── compiler-netstandard21/      AssemblyVersion 15.0.0.0
@@ -116,11 +117,14 @@ azure-devops-extension/
 ├── .github/
 │   ├── workflows/
 │   │   ├── ci.yml                       PR tests + dev extension publish on main
-│   │   └── release.yml                  Production publish on v* tags
+│   │   └── release.yml                  Production publish (manual workflow_dispatch on main)
 │   ├── ARCHITECTURE.md                  This file
 │   ├── copilot-instructions.md          AI agent instructions (Copilot)
 │   ├── copilot-setup-steps.yml          AI agent environment setup
 │   └── OVERVIEW.md                      High-level overview
+│
+├── scripts/
+│   └── stamp-task-versions.mjs          CI: stamps task.json versions from the extension version
 │
 ├── package.json                         Dependencies + scripts
 ├── tsconfig.json                        TypeScript config (shared + all tasks)
@@ -216,37 +220,59 @@ The extension uses Microsoft's recommended two-manifest pattern:
 | Manifest | Extension ID | Published When | Visibility |
 |----------|-------------|----------------|------------|
 | `vss-extension.dev.json` | `alcops-ado-dev` | Push to `main` | Private (shared with test org) |
-| `vss-extension.json` | `alcops-ado` | Tag `v*` | Public (production) |
+| `vss-extension.json` | `alcops-ado` | Manual run of the Release workflow on `main` | Public (production) |
+
+The Release workflow (`release.yml`) is started by hand (`workflow_dispatch`) and only runs on `main`.
+GitVersion computes the version, the workflow tests, bundles, stamps, packages and publishes the
+extension, and then creates and pushes the `v<version>` tag and a GitHub Release with the `.vsix`.
 
 ### Version Stamping
 
-Task versions are stamped inline in the workflow YAML using `jq`:
+Both workflows stamp every `tasks/*/task.json` with
+[`scripts/stamp-task-versions.mjs`](../scripts/stamp-task-versions.mjs) after bundling:
 
-```yaml
-for f in tasks/*/task.json; do
-  jq --indent 4 \
-    '.version.Minor = <minor> | .version.Patch = <patch>' \
-    "$f" > tmp.$$ && mv tmp.$$ "$f"
-done
+```bash
+node scripts/stamp-task-versions.mjs --major <ext major> --minor <ext minor> --patch <patch>
 ```
 
-GitVersion provides `minor` and `patch` as separate outputs. Task `Major` is deliberately preserved: it
-is the `@N` consumers reference in YAML (`TaskName@1`), so raising it breaks every pipeline pinned to the
-old major. It is only bumped for breaking YAML contract changes, and then a copy of the previous major
-has to keep shipping alongside it.
+The script folds the extension major into the task `Minor`, so that a newer extension always ships a
+higher task version:
 
-As a result the task version in the pipeline log header (`Version: 1.x.y`) is intentionally independent
-of the extension version on the Marketplace (`2.x.y`); only `Minor` and `Patch` track GitVersion.
+| Task part | Value |
+|-----------|-------|
+| `Major` | Left as it is in `task.json` (`1`) |
+| `Minor` | extension major × 100 + extension minor |
+| `Patch` | extension patch (release) or `github.run_number` (dev extension) |
+
+For example, extension `2.0.7` ships tasks `1.200.7`, `2.1.0` ships `1.201.0` and `3.0.0` ships
+`1.300.0`. The script rejects an extension minor of 100 or more, because `2.100.0` would then stamp
+the same task version as `3.0.0`. It only changes `version.Minor` and `version.Patch`, and writes
+the file back with 4-space indentation and a trailing newline. The logic is covered by
+`tests/scripts/stamp-task-versions.test.ts`.
+
+Task `Major` is deliberately preserved: it is the `@N` consumers reference in YAML (`TaskName@1`),
+so raising it breaks every pipeline pinned to the old major. It is only bumped for breaking YAML
+contract changes, and then a copy of the previous major has to keep shipping alongside it.
+
+Copying the extension minor and patch straight into the task version (as the workflows did before)
+does not work across extension majors. Azure DevOps resolves `@1` to the **highest** installed `1.x.y`
+task version, and extension `2.0.6` shipped tasks `1.0.6`, lower than the `1.1.1` of extension `1.1.1`,
+so pipelines kept running the old tasks
+([#57](https://github.com/ALCops/azure-devops-extension/issues/57)).
+
+As a result the task version in the pipeline log header (`Version: 1.x.y`) is intentionally different
+from the extension version on the Marketplace (`2.x.y`).
 
 ### CI Pipeline Flow
 
 ```
-PR / Feature Branch          Push to main              Tag v*
-==================          =============             ========
-[test + build]              [test + build]            [test + build]
-                            [gitversion]              [gitversion]
-                            [jq stamp tasks]          [jq stamp tasks]
-                            [tfx publish DEV]         [tfx publish PROD]
+PR / Feature Branch          Push to main              Release (manual, main)
+==================          =============             ======================
+[test + build]              [test + build]            [gitversion]
+                            [gitversion]              [test + bundle]
+                            [bundle]                  [stamp-task-versions]
+                            [stamp-task-versions]     [tfx publish PROD]
+                            [tfx publish DEV]         [tag v<version>]
                                                       [github release]
 ```
 

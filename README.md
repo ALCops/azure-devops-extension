@@ -123,11 +123,22 @@ Download ALCops code analyzers with automatic TFM detection.
 #### Versioning
 
 The `@1` in `ALCopsDownloadAnalyzers@1` is the **task** major version, and the pipeline log header
-shows the task's own version (`Version: 1.x.y`). That is intentionally independent of the extension
-version on the Marketplace (`2.x.y`): every release stamps the task `Minor` and `Patch`, while `Major`
-stays at `1` because it is the number your YAML pins. It only changes on a breaking task contract
-change, which would mean updating your pipelines to `@2`. So a `Version: 1.x.y` header on a 2.x
-extension is expected, not a mismatch.
+shows the task's own version (`Version: 1.x.y`). That is intentionally different from the extension
+version on the Marketplace (`2.x.y`): task `Major` stays at `1` because it is the number your YAML
+pins. It only changes on a breaking task contract change, which would mean updating your pipelines
+to `@2`. So a `Version: 1.x.y` header on a 2.x extension is expected, not a mismatch.
+
+Every release stamps the task version from the extension version, so that a newer extension always
+ships a higher task version:
+
+| Task part | Value |
+|-----------|-------|
+| `Major` | `1` (fixed) |
+| `Minor` | extension major × 100 + extension minor |
+| `Patch` | extension patch |
+
+For example, extension `2.0.7` ships the tasks as `1.200.7`, extension `2.1.0` as `1.201.0`, and
+extension `3.0.0` as `1.300.0`.
 
 ## Troubleshooting
 
@@ -157,6 +168,17 @@ Fix it with any of the following:
   enough. Servers older than the agent v3.224.1 baseline cannot run these tasks; upgrade
   the server or use the `NodeTaskRunnerInstaller@0` workaround above.
 
+### The task log shows `Version: 1.1.1` and a Node.js 20 warning after updating to extension 2.x
+
+Azure DevOps runs the **highest** installed version of a task within the major you pin (`@1`).
+Extension versions 2.0.0 to 2.0.6 shipped their tasks as `1.0.x`, which is lower than the `1.1.1`
+shipped by extension 1.1.1. Your organization therefore kept running the old `1.1.1` tasks even
+after the extension was updated: they fall back to Node 20 (hence the Node.js 20 end-of-support
+warning) and do not show the deprecation notice of the legacy tasks.
+
+Fix: update the extension to **2.0.7 or later**. Its tasks are stamped `1.200.7` and higher (see
+[Versioning](#versioning)), so `@1` resolves to the new tasks again. No pipeline change is needed.
+
 ## Development
 
 ### Prerequisites
@@ -169,7 +191,7 @@ Fix it with any of the following:
 ```bash
 cd azure-devops-extension
 npm ci                     # Install dependencies
-npm run lint               # Lint (eslint shared/ tasks/*/src/)
+npm run lint               # Lint (eslint shared/ tasks/*/src/ scripts/)
 npm test                   # Run tests (vitest)
 npm run build              # TypeScript compilation (tsc -p tsconfig.json)
 npm run bundle             # esbuild bundling (5 task bundles)
