@@ -74,13 +74,14 @@ jobs:
       - name: Bundle
         run: npm run bundle
 
+      # Same scheme as release.yml (task 1.<extMajor*100+extMinor>.<run_number>), so the dev
+      # task versions keep increasing across extension majors. See #57.
       - name: Stamp task versions
-        run: |
-          for f in tasks/*/task.json; do
-            jq --indent 4 \
-              '.version.Minor = ${{ steps.gitversion.outputs.minor }} | .version.Patch = ${{ github.run_number }}' \
-              "$f" > tmp.$$ && mv tmp.$$ "$f"
-          done
+        env:
+          EXT_MAJOR: ${{ steps.gitversion.outputs.major }}
+          EXT_MINOR: ${{ steps.gitversion.outputs.minor }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: node scripts/stamp-task-versions.mjs --major "$EXT_MAJOR" --minor "$EXT_MINOR" --patch "$RUN_NUMBER"
 
       - name: Publish dev extension
         env:
