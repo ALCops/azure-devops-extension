@@ -54,7 +54,8 @@ export function computeTaskVersion({ major, minor, patch }) {
 
 /**
  * Rewrites version.Minor and version.Patch of every <tasksDir>/<task>/task.json.
- * version.Major and every other field are left untouched.
+ * version.Major and every other field are left untouched. All-or-nothing: if any task.json
+ * cannot be parsed or has no version object, it throws before writing any file.
  *
  * @param {string} tasksDir
  * @param {{ major: number, minor: number, patch: number }} extensionVersion
@@ -74,11 +75,25 @@ export function stampTaskVersions(tasksDir, extensionVersion) {
         throw new Error(`No task.json files found under ${tasksDir}`);
     }
 
-    return files.map(({ task, file }) => {
-        const json = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-        if (json.version === null || typeof json.version !== 'object') {
+    // Pass 1: read, parse and validate every file, so that one bad task.json leaves all files untouched.
+    const parsed = files.map(({ task, file }) => {
+        let json;
+        try {
+            json = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+        } catch (error) {
+            throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (json === null || typeof json !== 'object' || Array.isArray(json)) {
+            throw new Error(`${file} does not contain a JSON object`);
+        }
+        if (json.version === null || typeof json.version !== 'object' || Array.isArray(json.version)) {
             throw new Error(`${file} has no version object`);
         }
+        return { task, file, json };
+    });
+
+    // Pass 2: write.
+    return parsed.map(({ task, file, json }) => {
         json.version.Minor = Minor;
         json.version.Patch = Patch;
         // Same output as `jq --indent 4`: UTF-8 without BOM, 4-space indent, trailing newline.

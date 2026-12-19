@@ -163,6 +163,34 @@ describe('stamp-task-versions: stampTaskVersions', () => {
 		expect(fs.readFileSync(file, 'utf8')).toBe(before);
 	});
 
+	it.each([
+		['has no version object', (json: Record<string, unknown>) => JSON.stringify({ ...json, version: undefined })],
+		['has a null version', (json: Record<string, unknown>) => JSON.stringify({ ...json, version: null })],
+		['is not valid JSON', () => '{ "id": '],
+	])('modifies no file when a later task.json %s', (_label, corrupt) => {
+		const tasks = listTaskNames().sort((a, b) => a.localeCompare(b));
+		expect(tasks.length).toBeGreaterThan(1);
+
+		// Corrupt the task that is processed last, so earlier tasks would already be written
+		// if stamping were not all-or-nothing.
+		const lastFile = path.join(tempTasksDir, tasks[tasks.length - 1], 'task.json');
+		fs.writeFileSync(lastFile, corrupt(JSON.parse(fs.readFileSync(lastFile, 'utf8'))));
+
+		const before = new Map(
+			tasks.map((task) => {
+				const file = path.join(tempTasksDir, task, 'task.json');
+				return [file, fs.readFileSync(file, 'utf8')];
+			}),
+		);
+
+		expect(() => stampTaskVersions(tempTasksDir, { major: 2, minor: 0, patch: 7 })).toThrow(
+			new RegExp(tasks[tasks.length - 1]),
+		);
+		for (const [file, content] of before) {
+			expect(fs.readFileSync(file, 'utf8')).toBe(content);
+		}
+	});
+
 	it('throws when the directory contains no task.json files', () => {
 		const emptyDir = path.join(tempDir, 'empty');
 		fs.mkdirSync(emptyDir);
