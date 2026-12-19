@@ -24,3 +24,6 @@ npm-debug.log*
 *.swp
 *.swo
 *~
+
+# azure-pipelines-task-lib vault key, written to the working directory when tasks run locally/in tests
+.taskkey

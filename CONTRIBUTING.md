@@ -99,20 +99,21 @@ The `.vsix` contains all 5 tasks in a single extension install.
 
 ### Versioning
 
-Version numbers are managed by [GitVersion](https://gitversion.net/) using the **GitHubFlow/v1** workflow with `ContinuousDeployment` mode. No pre-release labels — just clean `Major.Minor.Patch`:
+Version numbers are managed by [GitVersion](https://gitversion.net/) using the **GitHubFlow/v1** workflow with `ContinuousDeployment` mode. No pre-release labels — just clean `Major.Minor.Patch`. GitVersion counts on from the last `v*` tag, which the [Release workflow](#production-release) creates:
 
 ```
-Tag v0.1.0  →  version 0.1.0
-Next commit →  version 0.1.1
-Next commit →  version 0.1.2
-Tag v0.2.0  →  version 0.2.0
+Tag v0.1.0 (created by the Release workflow)  →  version 0.1.0
+Next commit                                   →  version 0.1.1
+Next commit                                   →  version 0.1.2
+Commit with +semver: minor                    →  version 0.2.0
 ```
 
 Bump versions via:
 - **Patch** (default): every commit auto-increments
-- **Minor**: add `+semver: minor` to commit message
+- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise. If the Minor ever needs to reach 100, raise the multiplier (`MINOR_LIMIT`) in `scripts/lib/task-version.mjs` (e.g. to 1000) rather than bumping the task Major: a larger multiplier still stamps higher task versions than every earlier release, so `@1` keeps working
 - **Major**: add `+semver: major` to commit message
-- **Tag**: `git tag v0.2.0` sets the exact version
+
+Don't push `v*` tags yourself: the Release workflow creates and pushes `v<version>` after publishing, and fails if that tag already exists.
 
 ### Pull Requests
 
@@ -125,27 +126,27 @@ The [CI workflow](.github/workflows/ci.yml) runs on every PR touching `azure-dev
 
 Every push to `main` automatically publishes the **dev extension** (`alcops-ado-dev`):
 
-1. GitVersion calculates the next version (e.g., `0.1.3`)
-2. Inline `jq` in the workflow stamps all `task.json` version fields (Minor + Patch; `Major` is pinned)
+1. GitVersion calculates the next version (e.g., `2.0.8`)
+2. [`scripts/stamp-task-versions.mjs`](scripts/stamp-task-versions.mjs) stamps all `task.json` version fields: `Major` stays `1`, `Minor` = extension major × 100 + extension minor, `Patch` = the workflow run number (e.g., `1.200.<run>`)
 3. `tfx extension publish` pushes to the Marketplace as a private extension
 4. The extension is shared with the configured Azure DevOps org
 
 The dev extension has `galleryFlags: ["Preview"]` and is only visible to shared organizations.
 
+> **Note:** the dev and production extensions ship the same task GUIDs, so don't install both in the same organization. Azure DevOps resolves `@1` to the highest task version, and the dev task `Patch` (the workflow run number) would usually win over the production one.
+
 ### Production Release
 
-The [Release workflow](.github/workflows/release.yml) triggers on `v*` tags:
+The [Release workflow](.github/workflows/release.yml) is started manually (`workflow_dispatch`) and only runs on `main`:
 
-1. GitVersion extracts the version from the tag
-2. Stamps `task.json` files
-3. Packages and publishes the production extension (`alcops-ado`)
-4. Creates a GitHub Release with the `.vsix` attached
+1. GitVersion calculates the version from the `main` history (e.g., `2.0.7`)
+2. Runs the tests and bundles the tasks
+3. Stamps the `task.json` files with `scripts/stamp-task-versions.mjs` (extension `2.0.7` → tasks `1.200.7`; see the [README](README.md#versioning))
+4. Packages and publishes the production extension (`alcops-ado`)
+5. Creates and pushes the `v<version>` tag
+6. Creates a GitHub Release with the `.vsix` attached
 
-To release:
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+To release: open **Actions → "Release: Azure DevOps Extension" → Run workflow** on GitHub, pick `main` and run it (or `gh workflow run release.yml --ref main`). Don't push the `v*` tag yourself; the workflow creates it after publishing.
 
 ### Required Secrets & Variables
 

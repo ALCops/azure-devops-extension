@@ -36,13 +36,14 @@ jobs:
       - name: Bundle
         run: npm run bundle
 
+      # Task Major stays 1 (users pin `@1`); Minor = extMajor*100 + extMinor keeps task
+      # versions increasing across extension majors (ext 2.0.7 -> task 1.200.7). See #57.
       - name: Stamp task versions
-        run: |
-          for f in tasks/*/task.json; do
-            jq --indent 4 \
-              '.version.Minor = ${{ steps.gitversion.outputs.minor }} | .version.Patch = ${{ steps.gitversion.outputs.patch }}' \
-              "$f" > tmp.$$ && mv tmp.$$ "$f"
-          done
+        env:
+          EXT_MAJOR: ${{ steps.gitversion.outputs.major }}
+          EXT_MINOR: ${{ steps.gitversion.outputs.minor }}
+          EXT_PATCH: ${{ steps.gitversion.outputs.patch }}
+        run: node scripts/stamp-task-versions.mjs --major "$EXT_MAJOR" --minor "$EXT_MINOR" --patch "$EXT_PATCH"
 
       - name: Package extension
         run: |

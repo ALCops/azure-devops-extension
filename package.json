@@ -18,7 +18,7 @@
     "bundle": "node esbuild.config.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint shared/ tasks/*/src/",
+    "lint": "eslint shared/ tasks/*/src/ scripts/",
     "clean": "node -e \"require('fs').rmSync('tasks',{recursive:true,force:true})\"",
     "package": "npm run bundle && npx tfx extension create --manifest-globs vss-extension.json --output-path ./out",
     "package:dev": "npm run bundle && npx tfx extension create --manifest-globs vss-extension.dev.json --output-path ./out",
