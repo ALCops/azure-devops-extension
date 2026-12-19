@@ -72,7 +72,7 @@ Each task has a `task.json` defining its Azure DevOps contract:
 - Must include `Node24` (primary), `Node20_1`, and `Node20` (fallback) in `execution`, plus a `minimumAgentVersion` of `3.224.1`
 - Task `id` is a stable GUID (never changes)
 - Task `Major` version only bumps for breaking YAML contract changes (consumers pin `@1`); keep it at `1` in `task.json`
-- `Minor` and `Patch` are stamped by CI with `scripts/stamp-task-versions.mjs`: `Minor = extMajor*100 + extMinor`, `Patch = extPatch` (release) or the run number (dev). Extension `2.0.7` → task `1.200.7`, so task versions keep increasing across extension majors (#57). Leave the committed `task.json` versions at `1.0.0`
+- `Minor` and `Patch` are stamped by CI with `scripts/stamp-task-versions.mjs`: `Minor = extMajor*100 + extMinor`, `Patch = extPatch` (release) or the run number (dev). For example, extension `2.0.7` would give task `1.200.7`, so task versions keep increasing across extension majors (#57). Leave the committed `task.json` versions at `1.0.0`
 
 ### Two-manifest pattern
 

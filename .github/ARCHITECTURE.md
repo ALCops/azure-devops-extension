@@ -244,10 +244,12 @@ higher task version:
 | `Minor` | extension major × 100 + extension minor |
 | `Patch` | extension patch (release) or `github.run_number` (dev extension) |
 
-For example, extension `2.0.7` ships tasks `1.200.7`, `2.1.0` ships `1.201.0` and `3.0.0` ships
-`1.300.0`. The script rejects an extension minor of 100 or more, because `2.100.0` would then stamp
-the same task version as `3.0.0`. It only changes `version.Minor` and `version.Patch`, and writes
-the file back with 4-space indentation and a trailing newline. The logic is covered by
+Examples of the formula: extension `2.0.7` would ship tasks `1.200.7`, `2.1.0` would ship `1.201.0`
+and `3.0.0` would ship `1.300.0`. The script rejects an extension minor of 100 or more, because
+`2.100.0` would then stamp the same task version as `3.0.0`. It only changes `version.Minor` and
+`version.Patch`, and writes the file back with 4-space indentation and a trailing newline. Stamping
+is all-or-nothing: every `task.json` is read and validated before any file is written. The logic is
+covered by
 `tests/scripts/stamp-task-versions.test.ts`.
 
 Task `Major` is deliberately preserved: it is the `@N` consumers reference in YAML (`TaskName@1`),

@@ -110,7 +110,7 @@ Tag v0.2.0  →  version 0.2.0
 
 Bump versions via:
 - **Patch** (default): every commit auto-increments
-- **Minor**: add `+semver: minor` to commit message
+- **Minor**: add `+semver: minor` to commit message. Keep the extension Minor below 100: the task version stamp (`Minor = major × 100 + minor`) fails otherwise
 - **Major**: add `+semver: major` to commit message
 - **Tag**: `git tag v0.2.0` sets the exact version
 
@@ -131,6 +131,8 @@ Every push to `main` automatically publishes the **dev extension** (`alcops-ado-
 4. The extension is shared with the configured Azure DevOps org
 
 The dev extension has `galleryFlags: ["Preview"]` and is only visible to shared organizations.
+
+> **Note:** the dev and production extensions ship the same task GUIDs, so don't install both in the same organization. Azure DevOps resolves `@1` to the highest task version, and the dev task `Patch` (the workflow run number) would usually win over the production one.
 
 ### Production Release
 

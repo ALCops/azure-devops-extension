@@ -137,8 +137,8 @@ ships a higher task version:
 | `Minor` | extension major × 100 + extension minor |
 | `Patch` | extension patch |
 
-For example, extension `2.0.7` ships the tasks as `1.200.7`, extension `2.1.0` as `1.201.0`, and
-extension `3.0.0` as `1.300.0`.
+Examples of the formula: extension `2.0.7` would ship the tasks as `1.200.7`, extension `2.1.0` as
+`1.201.0`, and extension `3.0.0` as `1.300.0`.
 
 ## Troubleshooting
 
@@ -176,8 +176,11 @@ shipped by extension 1.1.1. Your organization therefore kept running the old `1.
 after the extension was updated: they fall back to Node 20 (hence the Node.js 20 end-of-support
 warning) and do not show the deprecation notice of the legacy tasks.
 
-Fix: update the extension to **2.0.7 or later**. Its tasks are stamped `1.200.7` and higher (see
-[Versioning](#versioning)), so `@1` resolves to the new tasks again. No pipeline change is needed.
+Fix: update the extension to the **first release after 2.0.6** (the one that contains the fix for
+[#57](https://github.com/ALCops/azure-devops-extension/issues/57)) or later. From that release on,
+the task `Minor` includes the extension major (see [Versioning](#versioning)), so a 2.x extension
+ships its tasks as `1.200.x` or higher and `@1` resolves to the new tasks again. No pipeline change
+is needed.
 
 ## Development
 
